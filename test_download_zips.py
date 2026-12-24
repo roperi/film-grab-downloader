@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+import urllib.error
 from unittest.mock import MagicMock, mock_open, patch
 
 import pandas as pd
@@ -9,6 +11,7 @@ from download_zips import (
     get_safe_extension,
     get_title_from_id,
     load_proxy_list,
+    main,
     sanitize_filename,
 )
 
@@ -99,6 +102,7 @@ class TestDownloadZipFiles(unittest.TestCase):
 
         self.assertEqual(result["status"], "failure")
         self.assertIn("error_message", result)
+        self.assertEqual(result["movie_title"], "Movie2")
 
     @patch("download_zips.zipfile.ZipFile")
     @patch("download_zips.os.path.exists")
@@ -260,6 +264,68 @@ class TestProxyFunctions(unittest.TestCase):
 
         mock_https_handler.assert_called_once()
         mock_build_opener.assert_called_once()
+
+
+class TestRateLimitHandling(unittest.TestCase):
+    def run_main(self, responses, proxies=()):
+        """Run main() for one movie, with one mocked response or error per request."""
+        opener = MagicMock()
+        opener.open.side_effect = responses
+        movies = pd.DataFrame([{"id": 1, "title": "Movie1"}])
+
+        with tempfile.TemporaryDirectory() as output_dir:
+            argv = ["download_zips.py", "-l", "movies.json", "-o", output_dir]
+            with (
+                patch("sys.argv", argv),
+                patch("download_zips.setup_logging"),
+                patch("download_zips.pd.read_json", return_value=movies),
+                patch("download_zips.load_proxy_list", return_value=list(proxies)),
+                patch("download_zips.get_opener", return_value=opener) as mock_get_opener,
+                patch("download_zips.time.sleep") as mock_sleep,
+                patch("builtins.print") as mock_print,
+            ):
+                main()
+
+        report = "\n".join(str(c.args[0]) for c in mock_print.call_args_list)
+        return report, mock_get_opener, mock_sleep
+
+    def rate_limited(self):
+        return urllib.error.HTTPError("url", 429, "Too Many Requests", {}, None)
+
+    def response(self):
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = b"Test content"
+        return response
+
+    def test_waits_and_retries_without_proxies(self):
+        report, mock_get_opener, mock_sleep = self.run_main([self.rate_limited(), self.response()])
+
+        self.assertEqual(mock_get_opener.call_count, 2)
+        mock_sleep.assert_called_once_with(10)
+        self.assertIn("Movie: Movie1, Status: success", report)
+
+    def test_reports_failure_when_retry_is_also_rate_limited(self):
+        report, mock_get_opener, _ = self.run_main([self.rate_limited(), self.rate_limited()])
+
+        self.assertEqual(mock_get_opener.call_count, 2)
+        self.assertIn("Movie: Movie1, Status: failure", report)
+
+    def test_switches_to_next_proxy(self):
+        report, mock_get_opener, _ = self.run_main(
+            [self.rate_limited(), self.response()], proxies=["http://a:1", "http://b:2"]
+        )
+
+        used = [c.args[0] for c in mock_get_opener.call_args_list]
+        self.assertEqual(used, ["http://a:1", "http://b:2"])
+        self.assertIn("Movie: Movie1, Status: success", report)
+
+    def test_reports_failure_when_all_proxies_are_rate_limited(self):
+        report, mock_get_opener, _ = self.run_main(
+            [self.rate_limited(), self.rate_limited()], proxies=["http://a:1", "http://b:2"]
+        )
+
+        self.assertEqual(mock_get_opener.call_count, 2)
+        self.assertIn("Movie: Movie1, Status: failure", report)
 
 
 if __name__ == "__main__":
