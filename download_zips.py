@@ -226,16 +226,8 @@ def download_zip(url, movie_list_df, args, title, proxy_url=None, retry_count=0)
         # Use urllib.request (built-in) to avoid external dependencies
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         opener = get_opener(proxy_url)
-        try:
-            with opener.open(req, timeout=30) as response:
-                content = response.read()
-        except urllib.error.HTTPError as e:
-            if e.code == 429:
-                # Rate limited - don't retry with same proxy, let caller try next proxy
-                logger.warning(f"Rate limited (429) on proxy {_redact_proxy_url(proxy_url)}")
-                raise
-            else:
-                raise
+        with opener.open(req, timeout=30) as response:
+            content = response.read()
 
         # Create output directory if it doesn't exist
         output_dir = os.path.join(args.output_dir, title)
@@ -269,6 +261,17 @@ def download_zip(url, movie_list_df, args, title, proxy_url=None, retry_count=0)
             logger.info(f"Extracted `{title}` ({len(file_list)} files)")
             z.close()
         return {"status": "success", "movie_title": title}
+
+    except urllib.error.HTTPError as e:
+        if e.code == 429:
+            # Rate limited: let the caller wait and retry, or switch proxy
+            logger.warning(
+                "Rate limited (429)"
+                + (f" on proxy {_redact_proxy_url(proxy_url)}" if proxy_url else "")
+            )
+            raise
+        logger.exception("Failed to download or extract movie gallery")
+        return {"status": "failure", "error_message": str(e), "movie_title": title}
 
     except Exception as e:
         logger.exception("Failed to download or extract movie gallery")
