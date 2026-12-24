@@ -272,7 +272,7 @@ def download_zip(url, movie_list_df, args, title, proxy_url=None, retry_count=0)
 
     except Exception as e:
         logger.exception("Failed to download or extract movie gallery")
-        return {"status": "failure", "error_message": str(e)}
+        return {"status": "failure", "error_message": str(e), "movie_title": title}
 
 
 def main():

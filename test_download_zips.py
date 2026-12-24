@@ -99,6 +99,7 @@ class TestDownloadZipFiles(unittest.TestCase):
 
         self.assertEqual(result["status"], "failure")
         self.assertIn("error_message", result)
+        self.assertEqual(result["movie_title"], "Movie2")
 
     @patch("download_zips.zipfile.ZipFile")
     @patch("download_zips.os.path.exists")
