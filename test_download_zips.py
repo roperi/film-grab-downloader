@@ -330,3 +330,21 @@ class TestRateLimitHandling(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSharedGalleryIds(unittest.TestCase):
+    """Some films share a gallery ID on the site, including in the bundled list."""
+
+    def test_bundled_list_runs_through(self):
+        argv = ["download_zips.py", "--movie-list", "input/movie-list-full.json"]
+        result = {"status": "skipped", "movie_title": "x"}
+        with (
+            patch("sys.argv", argv),
+            patch("download_zips.setup_logging"),
+            patch("download_zips.time.sleep"),
+            patch("builtins.print"),
+            patch("download_zips.download_zip", return_value=result) as download,
+        ):
+            main()
+        movies = pd.read_json("input/movie-list-full.json")
+        self.assertEqual([c.args[3] for c in download.call_args_list], list(movies["title"]))

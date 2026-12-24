@@ -333,7 +333,8 @@ def main():
     # Download sequentially to ensure each request gets the correct response
     results = []
     for i, (url, gallery_id) in enumerate(zip(urls, movie_list_df["id"])):
-        title = movie_list_df.loc[movie_list_df["id"] == gallery_id, "title"].item()
+        # Take the title by row: some films share a gallery ID
+        title = movie_list_df["title"].iloc[i]
         # Rotate through proxies if available
         result = None
         if proxies:
