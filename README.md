@@ -1,50 +1,47 @@
 # Film Grab Downloader
 
-Film Grab Downloader is a Python script that facilitates the downloading and optional extraction of movie galleries from film-grab.com.
+Download the still galleries of a list of films from [film-grab.com](https://film-grab.com) and,
+optionally, unpack each into its own folder with numbered image files.
 
-## Features
+It is for people who study cinematography or collect visual references, want many films at once,
+and are comfortable with a terminal.
 
-- Download and extract movie galleries from film-grab.com
-- Extract all zip files in their respective folders
-- Automatically delete zip files after successful extraction
-- Command-line interface for easy usage
-- Specify the movie list JSON file and output directory as command-line arguments
-- Optional flag to indicate whether to extract downloaded files
-- Sequential downloads with rate limiting to ensure reliability
-- Built-in retry logic for rate-limited requests (HTTP 429)
-- Machine-friendly filename normalization for extracted images
+## Not for you if
 
-## Installation
+- **You want a few galleries.** Use the download button on the film's page.
+- **You want to publish or sell the images.** They belong to their rights holders.
+  film-grab.com says it presents them "under fair use, for education and reference purposes
+  only".
+- **You want to search for films.** You supply the list, including each gallery's ID.
 
-### Option 1: Using pip (recommended)
+If you use the archive, consider [supporting it](https://www.patreon.com/filmgrab).
 
-```bash
-git clone https://github.com/roperi/film-grab-downloader.git
-cd film-grab-downloader/
+## Quick start
 
-# Create and activate virtual environment
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+You need Python 3.10 or newer. Type these commands in a terminal.
 
-# Install dependencies
-pip install -r requirements.txt
-```
+1. Download and install:
 
-### Option 2: Install as a package
+   ```bash
+   git clone https://github.com/roperi/film-grab-downloader.git
+   cd film-grab-downloader
+   python -m venv venv
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
 
-```bash
-pip install -e .
-```
+2. Start with the three example films:
 
-This allows you to use the commands `film-grab-download` and `film-grab-extract` from anywhere.
+   ```bash
+   python download_zips.py --movie-list input/movie-list-example.json --extract
+   ```
 
+   Each film gets a folder in `output/` holding its zip file and images named `000001.jpg`,
+   `000002.jpg` and so on. A report at the end says which films succeeded or failed.
 
-## Create a movie list
+## Your own list
 
-Make sure to create a movie list that includes the following keys: `id`, `title` and `url`. The `id` of the movie can be taken from
-the download zip file button in the film-grab website.
-
-An example file is provided at `input/movie-list-example.json`:
+A list is a JSON file with a title, page address and gallery ID for each film:
 
 ```json
 [
@@ -52,136 +49,57 @@ An example file is provided at `input/movie-list-example.json`:
     "title": "25th Hour",
     "url": "https://film-grab.com/2010/11/17/25th-hour/",
     "id": "1482"
-  },
-  {
-    "title": "24 Hour Party People",
-    "url": "https://film-grab.com/2013/07/31/24-hour-party-people/",
-    "id": "464"
-  },
-  {
-    "title": "10 Cloverfield Lane",
-    "url": "https://film-grab.com/2017/03/24/10-cloverfield-lane/",
-    "id": "76"
   }
 ]
 ```
 
-## Download an already prepared movie list
-
-You can also use a non-updated movie list (contains about 3000 titles):
-
-```bash
-pip install gdown
-gdown REMOVED
-```
-
-Once downloaded, move the file to your `input` folder.
-
-## Usage
-
-### Setup directories
+To find the ID, open the film's page, copy the link of the gallery's download button and take
+the number after `gallery_id=`. Save your list as `input/movie-list.json` and run:
 
 ```bash
-mkdir -p log output input
+python download_zips.py --movie-list input/movie-list.json --extract
 ```
 
-### Download and (optionally) Extract Movie Galleries
+A ready-made list of about 3,000 films is included. It was made in early 2024 and is not kept
+up to date:
 
 ```bash
-python download_zips.py --movie-list input/movie-list.json --output-dir output --extract
+python download_zips.py --movie-list input/movie-list-full.json --extract
 ```
 
-#### Command-line Arguments
+That is a very large download, so consider copying only the entries you want into your own list.
 
-| Argument | Required | Description |
-|----------|----------|-------------|
-| `--movie-list`, `-l` | Yes | Path to the movie list JSON file |
-| `--output-dir`, `-o` | No | Output directory (default: `output`) |
-| `--extract` | No | Flag to extract downloaded files |
-| `--proxy-list`, `-p` | No | Path to text file containing proxy URLs (one per line) |
+## Options
 
-### Using Proxies (Optional)
+| Option | Default | Description |
+| --- | --- | --- |
+| `--movie-list`, `-l` | required | Path to the list |
+| `--output-dir`, `-o` | `output` | Where to put the galleries |
+| `--extract` | off | Unpack each gallery and number the images |
+| `--proxy-list`, `-p` | none | File with one `http` or `https` proxy per line ([example](input/proxy-list-example.txt)) |
 
-To bypass rate limiting when downloading large movie lists, you can use proxies:
+Films are downloaded one at a time with a pause between them, and a film whose zip file is
+already there is skipped. Please keep your lists modest: this is a free, donation-supported site.
 
-1. Create a proxy list file (see `input/proxy-list-example.txt`):
-```
-# One proxy per line
-http://proxy1.example.com:8080
-http://user:pass@proxy2.example.com:3128
-https://proxy3.example.com:443
-```
-
-2. Run with the `--proxy-list` argument:
-```bash
-python download_zips.py --movie-list input/movie-list.json --output-dir output --proxy-list input/proxy-list.txt
-```
-
-Proxies are rotated automatically for each download. If you have 3 proxies and 10 movies, the rotation will be: proxy1, proxy2, proxy3, proxy1, proxy2, proxy3, proxy1, proxy2, proxy3, proxy1.
-
-**Note:** Free proxies often have slow speeds and high failure rates. For best results, use paid or residential proxies.
-
-### Filename Normalization
-
-When extracting images, files are automatically renamed to machine-friendly format:
-
-- **Lowercase**: All letters converted to lowercase
-- **ASCII-safe**: Unicode characters normalized (e.g., `é` → `e`)
-- **No spaces**: Replaced with hyphens
-- **Deterministic IDs**: Zero-padded sequential numbers (`000001.jpg`, `000002.jpg`, etc.)
-- **Extension normalization**: `.jpeg` → `.jpg`
-
-**Example:**
-- Original: `Photo 001 (1920x1080).JPEG`
-- Normalized: `000001.jpg`
-
-This ensures:
-- Consistent naming across different operating systems
-- Safe for scripts and automation
-- Predictable file ordering
-- No encoding issues
-
-### Extract All Zip Files
+To unpack zip files you downloaded without `--extract`, keeping their original file names and
+deleting the zips:
 
 ```bash
 python extract_and_delete_zips.py --target-dir output
 ```
 
-#### Command-line Arguments
-
-| Argument | Required | Description |
-|----------|----------|-------------|
-| `--target-dir` | Yes | Path to folder containing zip files |
-
-## Contributing
-
-Feel free to contribute to this project by submitting issues or pull requests.
-
-### Development Setup
+## Development
 
 ```bash
-# Clone and setup
-git clone https://github.com/roperi/film-grab-downloader.git
-cd film-grab-downloader
-python -m venv venv
-source venv/bin/activate
-
-# Install with dev dependencies
 pip install -e ".[dev]"
-
-# Install pre-commit hooks
 pre-commit install
-
-# Run tests
-pytest test_download_zips.py -v
-
-# Run linting and formatting
+pytest
 ruff check .
 ruff format .
 ```
 
+`pip install -e .` also provides the commands `film-grab-download` and `film-grab-extract`.
+
 ## License
 
-Copyright 2026 roperi.
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+Copyright 2026 roperi. [MIT License](LICENSE).

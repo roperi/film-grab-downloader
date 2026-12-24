@@ -101,4 +101,5 @@ test_output/
 # Keep example JSON files, ignore actual data files
 input/movie-list*.json
 !input/*-example.json
+!input/movie-list-full.json
 !input/test-*.json
