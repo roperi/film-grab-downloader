@@ -25,7 +25,7 @@ film-grab-downloader/
 │
 ├── download_zips.py                            main downloader: CLI, HTTP download, extraction
 ├── extract_and_delete_zips.py                  standalone zip extractor
-├── test_download_zips.py                       unit tests (22 tests)
+├── test_download_zips.py                       unit tests (26 tests)
 │
 └── venv/                                       Python virtual environment (git-ignored)
 ```
